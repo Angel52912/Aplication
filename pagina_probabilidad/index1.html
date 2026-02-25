@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Estadístico Avanzado | Angel Rosado - DSM</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root { 
+            --bg: #0a0a12; 
+            --card: #16213e; 
+            --accent: #4eccf3; 
+            --text: #e9ecef; 
+            --danger: #ff4d4d;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: 20px; 
+        }
+
+        .container { 
+            max-width: 1100px; 
+            margin: auto; 
+            background: #1a1a2e; 
+            padding: 30px; 
+            border-radius: 20px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.7); 
+            border: 1px solid #2a2a4a; 
+        }
+
+        .section { 
+            margin-bottom: 30px; 
+            padding: 25px; 
+            border-radius: 15px; 
+            background: var(--card); 
+            border: 1px solid #1f2d50; 
+        }
+
+        h1, h2, h4 { text-align: center; color: var(--accent); text-transform: uppercase; letter-spacing: 2px; }
+
+        /* Estilo para los resultados de Medidas */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin: 20px 0; }
+        .stat-card { background: #0f3460; padding: 15px; border-radius: 12px; text-align: center; border-bottom: 3px solid var(--accent); transition: 0.3s; }
+        .stat-card:hover { transform: translateY(-5px); background: #1a1a2e; }
+        .stat-card h4 { margin: 0; font-size: 0.75em; color: var(--accent); opacity: 0.8; }
+        .stat-card p { margin: 10px 0 0; font-size: 1.4em; font-weight: bold; }
+
+        /* Gráficos grandes para no verse achocados */
+        .chart-container { width: 100%; height: 450px; margin-bottom: 50px; background: #1a1a2e; padding: 20px; border-radius: 15px; border: 1px solid #2a2a4a; }
+        
+        /* Inputs y Botones */
+        input, button { padding: 12px; border-radius: 8px; border: none; font-size: 15px; outline: none; }
+        input { background: #0a0a12; color: white; border: 1px solid #333; width: 80%; transition: 0.3s; }
+        input:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(78,204,243,0.3); }
+        button { cursor: pointer; font-weight: bold; background: var(--accent); color: #1a1a2e; transition: 0.3s; margin: 5px; }
+        button:hover { transform: scale(1.05); filter: brightness(1.1); box-shadow: 0 0 15px var(--accent); }
+        .btn-azar { background: #533483; color: white; }
+
+        /* Tablas */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; border-radius: 10px; overflow: hidden; }
+        th, td { border: 1px solid #2a2a4a; padding: 15px; text-align: center; }
+        th { background: #0f3460; color: var(--accent); }
+        tr:nth-child(even) { background: #1a1a2e; }
+
+        /* Loader y Máquina de escribir */
+        #contenedorCarga { display: none; text-align: center; padding: 30px; border: 2px dashed var(--accent); border-radius: 20px; margin: 20px 0; background: rgba(78,204,243,0.05); }
+        #textoCarga { font-family: 'Courier New', monospace; min-height: 1.5em; text-shadow: 0 0 10px rgba(78, 204, 243, 0.5); letter-spacing: 1px; margin-top: 15px; font-weight: bold; }
+        .barra-gris { width: 100%; background: #333; border-radius: 10px; height: 18px; margin-top: 20px; overflow: hidden; }
+        #barraColor { width: 0%; height: 100%; transition: width 0.1s; }
+
+        /* Probabilidad */
+        .prob-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .prob-box { background: #1a1a2e; padding: 20px; border-radius: 12px; border: 1px solid #2a2a4a; }
+        .res-mate { margin-top: 15px; padding: 12px; background: rgba(15, 52, 96, 0.5); border-radius: 8px; border-left: 4px solid var(--accent); color: var(--text); font-family: 'Courier New', monospace; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+
+<audio id="sndClick" src="sonidos/Click.mp3"></audio>
+<audio id="sndExito" src="sonidos/exito.mp3"></audio>
+<audio id="sndError" src="sonidos/error.mp3"></audio>
+
+<div class="container">
+    <h1>Software de Estadística - Angel Rosado</h1>
+
+    <div class="section">
+        <p id="mensajeAzar" style="display:none; color: var(--danger); font-weight: bold; text-align: center; margin-bottom: 10px;">
+            ⚠️ ¡Oye Angel! Ya abusaste del azar, el profesor Diego quiere ver datos reales... 😉
+        </p>
+        <div style="text-align: center;">
+            <input type="text" id="datosInput" placeholder="Ingresa datos o usa azar (mínimo 20)...">
+            <div style="margin-top: 15px;">
+                <button class="btn-azar" onclick="generarAleatorios()">Generar Azar</button>
+                <button onclick="iniciarProceso()">Calcular Todo</button>
+            </div>
+        </div>
+
+        <div id="contenedorCarga">
+            <img id="imagenCarga" src="" style="width: 150px; border-radius: 15px; border: 2px solid var(--accent);">
+            <p id="textoCarga"></p>
+            <div class="barra-gris"><div id="barraColor"></div></div>
+        </div>
+    </div>
+
+    <div id="resultadosOcultos" style="display:none;">
+        <div class="section">
+            <h2>Medidas Descriptivas</h2>
+            <div class="stats-grid">
+                <div class="stat-card"><h4>Media</h4><p id="resMedia">-</p></div>
+                <div class="stat-card"><h4>Mediana</h4><p id="resMediana">-</p></div>
+                <div class="stat-card"><h4>Moda</h4><p id="resModa">-</p></div>
+                <div class="stat-card"><h4>Mínimo</h4><p id="resMin">-</p></div>
+                <div class="stat-card"><h4>Máximo</h4><p id="resMax">-</p></div>
+                <div class="stat-card"><h4>Rango</h4><p id="resRango">-</p></div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Tabla de Frecuencias</h2>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead><tr><th>Dato (x)</th><th>fi</th><th>fr</th><th>Fi</th><th>Fr</th></tr></thead>
+                    <tbody id="cuerpoTabla"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Visualización de Datos</h2>
+            <div class="chart-container"><canvas id="chartHP"></canvas></div>
+            <div class="chart-container"><canvas id="chartOjiva"></canvas></div>
+            <div class="chart-container"><canvas id="chartPareto"></canvas></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>Probabilidad y Técnicas de Conteo</h2>
+        <div class="prob-grid">
+            <div class="prob-box">
+                <h4>Conjuntos (U / I)</h4>
+                <input type="text" id="setA" placeholder="A: 1,2,3" style="width:90%">
+                <input type="text" id="setB" placeholder="B: 3,4,5" style="width:90%">
+                <button onclick="calcConjuntos()" style="width:100%">Calcular Conjuntos</button>
+                <div id="outConj" class="res-mate">Esperando datos...</div>
+            </div>
+            <div class="prob-box">
+                <h4>Conteo (P / C)</h4>
+                n: <input type="number" id="nC" style="width:45px;"> r: <input type="number" id="rC" style="width:45px;">
+                <button onclick="calcConteo()" style="width:100%">Permutación / Combinación</button>
+                <div id="outConteo" class="res-mate">Esperando n y r...</div>
+            </div>
+            <div class="prob-box">
+                <h4>Regla Multiplicativa</h4>
+                <input type="text" id="treeIn" placeholder="Etapas: 2,3,2" style="width:90%">
+                <button onclick="calcArbol()" style="width:100%">Total de Ramas</button>
+                <div id="outArbol" class="res-mate">Esperando etapas...</div>
+            </div>
+        </div>
+    </div>
+
+    <footer style="text-align:center; padding: 20px; color: #444; font-size: 0.85em;">
+        <p><strong>Angel Gabriel Rosado Zuñiga</strong> | DSM | Universidad Tecnológica Metropolitana (UTM) | 2026</p>
+    </footer>
+</div>
+
+<script>
+    let myCharts = {};
+    let cuentaAzar = 0;
+    let iLetra = 0;
+
+    function escribirTexto(elemento, texto, velocidad) {
+        if (iLetra < texto.length) {
+            elemento.innerHTML += texto.charAt(iLetra);
+            iLetra++;
+            setTimeout(() => escribirTexto(elemento, texto, velocidad), velocidad);
+        }
+    }
+
+    function generarAleatorios() {
+        try { document.getElementById("sndClick").play(); } catch(e){}
+        cuentaAzar++;
+        if(cuentaAzar > 3) document.getElementById("mensajeAzar").style.display = "block";
+
+        let cant = prompt("¿Cuántos datos quieres generar? (Mínimo 20)", "25");
+        let n = parseInt(cant) || 20;
+        if (n < 20) n = 20;
+        let d = Array.from({length: n}, () => Math.floor(Math.random() * 100) + 1);
+        document.getElementById("datosInput").value = d.join(", ");
+    }
+
+    function iniciarProceso() {
+        const val = document.getElementById("datosInput").value;
+        const num = val.split(',').map(n => parseFloat(n.trim())).filter(n => !isNaN(n));
+        if (num.length < 20) { document.getElementById("sndError").play(); alert("Rúbrica: Necesitas mínimo 20 datos."); return; }
+
+        try { document.getElementById("sndClick").play(); } catch(e){}
+        const loader = document.getElementById("contenedorCarga");
+        const bar = document.getElementById("barraColor");
+        const img = document.getElementById("imagenCarga");
+        const txt = document.getElementById("textoCarga");
+
+        // Reiniciar escritura
+        iLetra = 0;
+        txt.innerHTML = "";
+        
+        const n = Math.floor(Math.random() * 7) + 1;
+        img.src = `imagenes/personaje${n}.gif`; 
+        
+        let frase = ""; let color = "#4eccf3";
+        switch(n) {
+            case 1: frase = "> INYECTANDO MÓDULOS DE PROBABILIDAD VIRTUAL..."; color = "#39c5bb"; break;
+            case 2: frase = "> ACCEDIENDO AL MAINFRAME... BYPASSEANDO FIREWALL."; color = "#ffffff"; break;
+            case 3: frase = "> ERROR 404: GANAS DE TRABAJAR NO ENCONTRADAS..."; color = "#ff69b4"; break;
+            case 4: frase = "> LATENCIA ALTA: DESPERTANDO LOS BITS DORMIDOS..."; color = "#a2d2ff"; break;
+            case 5: frase = "> CARGANDO ALGORITMOS CON IMPACTRUENO..."; color = "#ffcb05"; break;
+            case 6: frase = "> COMPILACIÓN EXITOSA. INICIANDO PROTOCOLO BAILE..."; color = "#9b59b6"; break;
+            case 7: frase = "> ANALIZANDO DATOS CON ELEGANCIA Y ESTILO..."; color = "#e9ecef"; break;
+        }
+
+        txt.style.color = color;
+        bar.style.backgroundColor = color;
+        loader.style.display = "block";
+        document.getElementById("resultadosOcultos").style.display = "none";
+
+        escribirTexto(txt, frase, 40);
+
+        let p = 0;
+        let int = setInterval(() => {
+            p += 2; // Carga más lenta para apreciar el GIF
+            bar.style.width = p + "%";
+            if (p >= 100) {
+                clearInterval(int);
+                setTimeout(() => {
+                    loader.style.display = "none";
+                    document.getElementById("resultadosOcultos").style.display = "block";
+                    ejecutarCalculos(num);
+                    try { document.getElementById("sndExito").play(); } catch(e){}
+                    confetti({ particleCount: 150, spread: 80, colors: [color, '#ffffff', '#000000'] });
+                }, 500);
+            }
+        }, 100);
+    }
+
+    function ejecutarCalculos(num) {
+        num.sort((a,b)=>a-b);
+        const n = num.length;
+        const media = num.reduce((a,b)=>a+b,0)/n;
+        const mit = Math.floor(n/2);
+        const mediana = n % 2 !== 0 ? num[mit] : (num[mit-1] + num[mit])/2;
+        
+        const f = {}; num.forEach(x => f[x] = (f[x]||0)+1);
+        let maxF = 0, modas = [];
+        for (let x in f) { 
+            if (f[x] > maxF) { maxF = f[x]; modas = [x]; }
+            else if (f[x] === maxF) modas.push(x);
+        }
+
+        document.getElementById("resMedia").innerText = media.toFixed(2);
+        document.getElementById("resMediana").innerText = mediana;
+        document.getElementById("resModa").innerText = maxF > 1 ? modas.join(",") : "N/A";
+        document.getElementById("resMin").innerText = num[0];
+        document.getElementById("resMax").innerText = num[n-1];
+        document.getElementById("resRango").innerText = num[n-1] - num[0];
+
+        const labs = Object.keys(f).map(Number).sort((a,b)=>a-b);
+        const fi = labs.map(l => f[l]);
+        let Fi_v = 0, html = ""; const Fi = [];
+        labs.forEach((x, i) => {
+            Fi_v += fi[i]; Fi.push(Fi_v);
+            html += `<tr><td>${x}</td><td>${fi[i]}</td><td>${(fi[i]/n).toFixed(3)}</td><td>${Fi_v}</td><td>${(Fi_v/n).toFixed(3)}</td></tr>`;
+        });
+        document.getElementById("cuerpoTabla").innerHTML = html;
+        dibujarCharts(labs, fi, Fi);
+    }
+
+    function dibujarCharts(l, fi, Fi) {
+        Object.values(myCharts).forEach(c => c.destroy());
+        Chart.defaults.color = "#fff";
+        myCharts.hp = new Chart(document.getElementById('chartHP'), {
+            data: { labels: l, datasets: [{ type:'bar', label:'Histograma', data:fi, backgroundColor:'rgba(78,204,243,0.5)', barPercentage:1, categoryPercentage:1 }, { type:'line', label:'Polígono', data:fi, borderColor:'#4eccf3', tension: 0.3 }] },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+        myCharts.oj = new Chart(document.getElementById('chartOjiva'), {
+            type: 'line', data: { labels: l, datasets: [{ label: 'Ojiva', data: Fi, borderColor: '#533483', fill: true, backgroundColor:'rgba(83, 52, 131, 0.2)' }] },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+        let pD = l.map((x,i)=>({x,y:fi[i]})).sort((a,b)=>b.y-a.y);
+        myCharts.pa = new Chart(document.getElementById('chartPareto'), {
+            type: 'bar', data: { labels: pD.map(d=>d.x), datasets: [{ label: 'Pareto', data: pD.map(d=>d.y), backgroundColor: '#0f3460', borderColor: '#4eccf3', borderWidth: 1 }] },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+
+    // --- FUNCIONES DE PROBABILIDAD ---
+    const fact = n => n <= 1 ? 1 : n * fact(n - 1);
+    function calcConteo() {
+        let n = parseInt(document.getElementById("nC").value);
+        let r = parseInt(document.getElementById("rC").value);
+        if(n < r || isNaN(n)) { alert("n debe ser >= r"); return; }
+        let p = fact(n) / fact(n - r);
+        let c = p / fact(r);
+        document.getElementById("outConteo").innerHTML = `Permutación: <b>${p.toLocaleString()}</b> <br> Combinación: <b>${c.toLocaleString()}</b>`;
+    }
+    function calcConjuntos() {
+        let aArr = document.getElementById("setA").value.split(",").map(x => x.trim()).filter(x => x !== "");
+        let bArr = document.getElementById("setB").value.split(",").map(x => x.trim()).filter(x => x !== "");
+        let u = new Set([...aArr, ...bArr]);
+        let i = [...new Set(aArr)].filter(x => new Set(bArr).has(x));
+        document.getElementById("outConj").innerHTML = `Unión (U): { ${[...u].join(", ")} } <br> Intersección (I): { ${i.join(", ") || 'Ø'} }`;
+    }
+    function calcArbol() {
+        let val = document.getElementById("treeIn").value.split(",").map(n => parseInt(n)).filter(n => !isNaN(n));
+        let t = val.reduce((a, b) => a * b, 1);
+        document.getElementById("outArbol").innerHTML = `Ramas totales: <b>${t.toLocaleString()}</b>`;
+    }
+</script>
+</body>
+</html>
